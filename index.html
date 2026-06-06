@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Snake</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700&display=swap');
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #050a0e;
+      --panel: #0a1520;
+      --border: #1a3a4a;
+      --green: #00e676;
+      --green-dim: #00b050;
+      --red: #ff4444;
+      --amber: #ffaa00;
+      --text: #c8e6f0;
+      --muted: #4a7a8a;
+      --canvas-bg: #070f15;
+      --grid: #0d1e28;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Share Tech Mono', monospace;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 60% 40% at 50% 0%, rgba(0,180,120,0.07) 0%, transparent 70%),
+        radial-gradient(ellipse 40% 60% at 100% 100%, rgba(0,100,200,0.05) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .wrapper {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+
+    header {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+    }
+
+    h1 {
+      font-family: 'Orbitron', monospace;
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: 6px;
+      color: var(--green);
+      text-shadow: 0 0 20px rgba(0,230,118,0.4);
+    }
+
+    .version {
+      font-size: 11px;
+      color: var(--muted);
+      letter-spacing: 2px;
+    }
+
+    .scoreboard {
+      display: flex;
+      gap: 32px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 8px 24px;
+      background: var(--panel);
+      width: 100%;
+      justify-content: space-between;
+    }
+
+    .stat {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .stat-label {
+      font-size: 10px;
+      color: var(--muted);
+      letter-spacing: 2px;
+    }
+
+    .stat-value {
+      font-size: 22px;
+      font-family: 'Orbitron', monospace;
+      color: var(--green);
+    }
+
+    .stat-value.red { color: var(--red); }
+    .stat-value.amber { color: var(--amber); }
+
+    .arena {
+      position: relative;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      overflow: hidden;
+      box-shadow:
+        0 0 0 1px rgba(0,230,118,0.05),
+        0 0 40px rgba(0,0,0,0.8),
+        inset 0 0 60px rgba(0,0,0,0.5);
+    }
+
+    .arena::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(0,230,118,0.03) 0%, transparent 30%);
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    canvas {
+      display: block;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: rgba(5,10,14,0.88);
+      gap: 12px;
+      z-index: 10;
+      transition: opacity 0.3s;
+    }
+
+    .overlay.hidden { opacity: 0; pointer-events: none; }
+
+    .overlay-title {
+      font-family: 'Orbitron', monospace;
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: 4px;
+      color: var(--red);
+    }
+
+    .overlay-title.start { color: var(--green); }
+
+    .overlay-sub {
+      font-size: 12px;
+      color: var(--muted);
+      letter-spacing: 2px;
+    }
+
+    .overlay-score {
+      font-size: 14px;
+      color: var(--text);
+      letter-spacing: 1px;
+    }
+
+    .play-btn {
+      margin-top: 8px;
+      padding: 10px 32px;
+      background: transparent;
+      border: 1px solid var(--green);
+      color: var(--green);
+      font-family: 'Orbitron', monospace;
+      font-size: 13px;
+      letter-spacing: 3px;
+      cursor: pointer;
+      border-radius: 3px;
+      transition: background 0.2s, box-shadow 0.2s;
+    }
+
+    .play-btn:hover {
+      background: rgba(0,230,118,0.08);
+      box-shadow: 0 0 16px rgba(0,230,118,0.2);
+    }
+
+    .controls {
+      display: flex;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--muted);
+      letter-spacing: 1px;
+    }
+
+    .key {
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      padding: 2px 7px;
+      color: var(--text);
+      background: var(--panel);
+    }
+
+    /* Mobile D-pad */
+    .dpad {
+      display: none;
+      grid-template-columns: repeat(3, 44px);
+      grid-template-rows: repeat(3, 44px);
+      gap: 4px;
+    }
+
+    .dpad-btn {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      color: var(--text);
+      font-size: 18px;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    .dpad-btn:active { background: rgba(0,230,118,0.1); }
+    .dpad-center { grid-column: 2; grid-row: 2; }
+    .dpad-up    { grid-column: 2; grid-row: 1; }
+    .dpad-left  { grid-column: 1; grid-row: 2; }
+    .dpad-right { grid-column: 3; grid-row: 2; }
+    .dpad-down  { grid-column: 2; grid-row: 3; }
+
+    @media (max-width: 520px) {
+      .dpad { display: grid; }
+      .controls { display: none; }
+    }
+
+    /* scanline overlay */
+    .scanlines {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 2;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0,0,0,0.07) 2px,
+        rgba(0,0,0,0.07) 4px
+      );
+    }
+  </style>
+</head>
+<body>
+
+<div class="wrapper">
+  <header>
+    <h1>SNAKE</h1>
+    <span class="version">v2.0</span>
+  </header>
+
+  <div class="scoreboard">
+    <div class="stat">
+      <span class="stat-label">SCORE</span>
+      <span class="stat-value" id="score">0</span>
+    </div>
+    <div class="stat">
+      <span class="stat-label">BEST</span>
+      <span class="stat-value amber" id="hi">0</span>
+    </div>
+    <div class="stat">
+      <span class="stat-label">APPLES</span>
+      <span class="stat-value red" id="acount">0</span>
+    </div>
+  </div>
+
+  <div class="arena">
+    <canvas id="c"></canvas>
+    <div class="scanlines"></div>
+    <div class="overlay" id="overlay">
+      <div class="overlay-title start" id="overlay-title">SNAKE</div>
+      <div class="overlay-sub" id="overlay-sub">USE ARROW KEYS OR WASD</div>
+      <div class="overlay-score" id="overlay-score"></div>
+      <button class="play-btn" id="play-btn" onclick="startGame()">START</button>
+    </div>
+  </div>
+
+  <div class="controls">
+    <span class="key">↑</span><span class="key">↓</span><span class="key">←</span><span class="key">→</span>
+    <span style="margin: 0 4px;">or</span>
+    <span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span>
+    <span style="margin: 0 8px; color: #2a5a6a;">|</span>
+    eat apples · avoid walls & yourself
+  </div>
+
+  <div class="dpad">
+    <div class="dpad-btn dpad-up"    id="d-up">▲</div>
+    <div class="dpad-btn dpad-left"  id="d-left">◀</div>
+    <div class="dpad-btn dpad-center"></div>
+    <div class="dpad-btn dpad-right" id="d-right">▶</div>
+    <div class="dpad-btn dpad-down"  id="d-down">▼</div>
+  </div>
+</div>
+
+<script>
+  const COLS = 20, ROWS = 20, CELL = 20;
+  const W = COLS * CELL, H = ROWS * CELL;
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  canvas.width = W; canvas.height = H;
+
+  const APPLE_COLORS = [
+    '#ff4d4d','#ff7700','#ffdd00','#00e676','#00bfff',
+    '#bf5fff','#ff69c0','#00ffe0','#ff3399','#aaff00'
+  ];
+
+  let snake, dir, nextDir, apples, score, hiScore = 0;
+  let running = false, dead = false;
+  let gameLoop, appleTimer;
+  let particles = [];
+
+  function rnd(a, b) { return Math.floor(Math.random() * (b - a + 1)) + a; }
+  function randColor() { return APPLE_COLORS[rnd(0, APPLE_COLORS.length - 1)]; }
+
+  function freePos() {
+    let p, tries = 0;
+    do {
+      p = { x: rnd(0, COLS - 1), y: rnd(0, ROWS - 1) };
+      tries++;
+    } while (tries < 300 && (
+      snake.some(s => s.x === p.x && s.y === p.y) ||
+      apples.some(a => a.x === p.x && a.y === p.y)
+    ));
+    return p;
+  }
+
+  function startGame() {
+    snake = [{x:10,y:10},{x:9,y:10},{x:8,y:10}];
+    dir = {x:1,y:0}; nextDir = {x:1,y:0};
+    apples = []; score = 0; dead = false; running = true;
+    particles = [];
+    document.getElementById('score').textContent = 0;
+    document.getElementById('acount').textContent = 0;
+    document.getElementById('overlay').classList.add('hidden');
+    for (let i = 0; i < 3; i++) spawnApple();
+    clearInterval(gameLoop);
+    clearInterval(appleTimer);
+    gameLoop = setInterval(tick, 115);
+    appleTimer = setInterval(spawnApple, 2000);
+  }
+
+  function spawnApple() {
+    if (!running) return;
+    const p = freePos();
+    apples.push({ x: p.x, y: p.y, color: randColor(), pulse: 0 });
+    document.getElementById('acount').textContent = apples.length;
+  }
+
+  function explode(apple) {
+    const cx = apple.x * CELL + CELL / 2;
+    const cy = apple.y * CELL + CELL / 2;
+    for (let i = 0; i < 22; i++) {
+      const angle = (Math.PI * 2 * i) / 22 + Math.random() * 0.4;
+      const spd = 1.5 + Math.random() * 3;
+      particles.push({
+        x: cx, y: cy,
+        vx: Math.cos(angle) * spd,
+        vy: Math.sin(angle) * spd,
+        life: 1, color: apple.color,
+        r: 1.5 + Math.random() * 2.5
+      });
+    }
+  }
+
+  function tick() {
+    dir = nextDir;
+    const head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
+
+    if (head.x < 0 || head.x >= COLS || head.y < 0 || head.y >= ROWS ||
+        snake.some(s => s.x === head.x && s.y === head.y)) {
+      endGame(); return;
+    }
+
+    snake.unshift(head);
+    const idx = apples.findIndex(a => a.x === head.x && a.y === head.y);
+    if (idx !== -1) {
+      explode(apples[idx]);
+      apples.splice(idx, 1);
+      score++;
+      document.getElementById('score').textContent = score;
+      if (score > hiScore) {
+        hiScore = score;
+        document.getElementById('hi').textContent = hiScore;
+      }
+      setTimeout(spawnApple, 80);
+    } else {
+      snake.pop();
+    }
+
+    document.getElementById('acount').textContent = apples.length;
+    draw();
+  }
+
+  function drawGrid() {
+    ctx.strokeStyle = '#0d1e28';
+    ctx.lineWidth = 0.5;
+    for (let x = 0; x <= COLS; x++) {
+      ctx.beginPath(); ctx.moveTo(x * CELL, 0); ctx.lineTo(x * CELL, H); ctx.stroke();
+    }
+    for (let y = 0; y <= ROWS; y++) {
+      ctx.beginPath(); ctx.moveTo(0, y * CELL); ctx.lineTo(W, y * CELL); ctx.stroke();
+    }
+  }
+
+  function drawApples() {
+    apples.forEach(a => {
+      a.pulse = (a.pulse + 0.06) % (Math.PI * 2);
+      const cx = a.x * CELL + CELL / 2, cy = a.y * CELL + CELL / 2;
+      const glow = 3 + Math.sin(a.pulse) * 2;
+      const r = CELL / 2 - 2;
+
+      ctx.save();
+      ctx.shadowColor = a.color;
+      ctx.shadowBlur = glow * 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fillStyle = a.color;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      // shine
+      ctx.beginPath();
+      ctx.arc(cx - r * 0.28, cy - r * 0.28, r * 0.25, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.35)';
+      ctx.fill();
+
+      // stem
+      ctx.strokeStyle = '#4a8a4a';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - r);
+      ctx.lineTo(cx + 2, cy - r - 4);
+      ctx.stroke();
+      ctx.restore();
+    });
+  }
+
+  function drawSnake() {
+    snake.forEach((seg, i) => {
+      const isHead = i === 0;
+      const t = i / snake.length;
+      const x = seg.x * CELL + 1, y = seg.y * CELL + 1;
+      const s = CELL - 2;
+
+      ctx.save();
+      if (isHead) {
+        ctx.shadowColor = '#00e676';
+        ctx.shadowBlur = 10;
+      }
+
+      const g = Math.round(220 - t * 90);
+      ctx.fillStyle = isHead ? '#00e676' : `rgb(0,${g},80)`;
+      ctx.beginPath();
+      ctx.roundRect(x, y, s, s, isHead ? 5 : 3);
+      ctx.fill();
+      ctx.restore();
+
+      if (isHead) {
+        const ex = dir.x === 1 ? 0.7 : dir.x === -1 ? 0.25 : 0.35;
+        const ex2 = dir.x === 1 ? 0.7 : dir.x === -1 ? 0.25 : 0.65;
+        const ey = dir.y === 1 ? 0.7 : dir.y === -1 ? 0.25 : 0.35;
+        const ey2 = dir.y === 1 ? 0.7 : dir.y === -1 ? 0.25 : 0.65;
+        ctx.fillStyle = '#050a0e';
+        ctx.beginPath();
+        ctx.arc(seg.x * CELL + s * ex + 1, seg.y * CELL + s * ey + 1, 2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(seg.x * CELL + s * ex2 + 1, seg.y * CELL + s * ey2 + 1 + (dir.x !== 0 ? 4 : 0), 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    });
+  }
+
+  function drawParticles() {
+    particles = particles.filter(p => p.life > 0);
+    particles.forEach(p => {
+      p.x += p.vx; p.y += p.vy;
+      p.vy += 0.12;
+      p.life -= 0.055;
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+  }
+
+  function draw() {
+    ctx.fillStyle = '#070f15';
+    ctx.fillRect(0, 0, W, H);
+    drawGrid();
+    drawApples();
+    drawSnake();
+    drawParticles();
+  }
+
+  function endGame() {
+    running = false; dead = true;
+    clearInterval(gameLoop);
+    clearInterval(appleTimer);
+    draw();
+    const ol = document.getElementById('overlay');
+    document.getElementById('overlay-title').textContent = 'GAME OVER';
+    document.getElementById('overlay-title').className = 'overlay-title';
+    document.getElementById('overlay-sub').textContent = 'YOU CRASHED';
+    document.getElementById('overlay-score').textContent = `SCORE: ${score}  ·  BEST: ${hiScore}`;
+    document.getElementById('play-btn').textContent = 'RETRY';
+    ol.classList.remove('hidden');
+  }
+
+  // Keyboard
+  document.addEventListener('keydown', e => {
+    const map = {
+      ArrowUp:{x:0,y:-1}, ArrowDown:{x:0,y:1},
+      ArrowLeft:{x:-1,y:0}, ArrowRight:{x:1,y:0},
+      w:{x:0,y:-1}, s:{x:0,y:1}, a:{x:-1,y:0}, d:{x:1,y:0},
+      W:{x:0,y:-1}, S:{x:0,y:1}, A:{x:-1,y:0}, D:{x:1,y:0}
+    };
+    const nd = map[e.key];
+    if (nd) {
+      if (nd.x !== -dir.x || nd.y !== -dir.y) nextDir = nd;
+      if (!running && !dead) startGame();
+      if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)) e.preventDefault();
+    }
+  });
+
+  // D-pad buttons
+  function dpadPress(dx, dy) {
+    const nd = {x: dx, y: dy};
+    if (nd.x !== -dir.x || nd.y !== -dir.y) nextDir = nd;
+    if (!running && !dead) startGame();
+  }
+  document.getElementById('d-up').addEventListener('click', () => dpadPress(0,-1));
+  document.getElementById('d-down').addEventListener('click', () => dpadPress(0,1));
+  document.getElementById('d-left').addEventListener('click', () => dpadPress(-1,0));
+  document.getElementById('d-right').addEventListener('click', () => dpadPress(1,0));
+
+  // Initial idle draw
+  dir = {x:1,y:0}; nextDir = {x:1,y:0}; snake = []; apples = [];
+  ctx.fillStyle = '#070f15';
+  ctx.fillRect(0, 0, W, H);
+  drawGrid();
+</script>
+</body>
+</html>
